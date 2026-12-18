@@ -1,0 +1,50 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: |
+          echo 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }' > settings.gradle
+          echo "rootProject.name = 'HappAds'" >> settings.gradle
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' }
+          android { namespace 'tv.mibox.filter'; compileSdk 35
+            defaultConfig { minSdk 23; targetSdk 34 }
+          }
+          EOF
+          mkdir -p src/main/java
+          cat > src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:label="Happ Ads" android:theme="@android:style/Theme.Material.NoActionBar"><activity android:name=".Main" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LEANBACK_LAUNCHER"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>
+          EOF
+          cat > src/main/java/Main.java <<'EOF'
+          package tv.mibox.filter;
+          import android.content.*;
+          import android.widget.*;
+          public class Main extends android.app.Activity {
+           public void onCreate(android.os.Bundle state){super.onCreate(state);
+            Button b=new Button(this);setContentView(b);
+            b.setText("Сохраните текущий профиль маршрутизации.\nOK — передать в Happ профиль с блокировкой рекламы.\nОстальной трафик через VPN.");b.requestFocus();
+            b.setOnClickListener(v->{try{
+             String data="{\"Name\":\"MiBox Ads\",\"GlobalProxy\":true,\"BlockSites\":[\"geosite:category-ads-all\",\"domain:doubleclick.net\",\"domain:googlesyndication.com\"]}";
+             startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("happ://routing/onadd/"+android.util.Base64.encodeToString(data.getBytes(),2))));
+            }catch(ActivityNotFoundException e){b.setText("Happ не поддерживает эту ссылку");}});
+           }
+          }
+          EOF
+          gradle assembleDebug
+          mkdir -p output
+          cp build/outputs/apk/debug/*.apk output/HappAds.apk
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          "$signer" verify --verbose output/HappAds.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MiBox
+          path: output/HappAds.apk
