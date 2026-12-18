@@ -15,7 +15,8 @@ jobs:
           echo 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }' > settings.gradle
           echo "rootProject.name = 'HappAds'" >> settings.gradle
           cat > build.gradle <<'EOF'
-          plugins { id 'com.android.application' version '8.7.3' }
+                    plugins { id 'com.android.application' version '8.7.3' }
+          repositories { google(); mavenCentral() }
           android { namespace 'tv.mibox.filter'; compileSdk 35
             defaultConfig { minSdk 23; targetSdk 34 }
           }
